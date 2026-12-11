@@ -30,7 +30,8 @@ it is a separate development command, outside the shipped pactify binary.
 
 Templates use Go `text/template`: `{{include "relative/file.md.tmpl"}}` expands
 another source file; `{{if eq .Host "claude"}}...{{else}}...{{end}}` selects a
-host fragment. `.Host` is `claude` or `portable`. `{{command "delegate"}}` renders
+host fragment. `.Host` is `claude`, `portable` or `antigravity`; the Antigravity host renders
+the portable branches unless a template checks for it explicitly. `{{command "delegate"}}` renders
 Claude's short and namespaced forms, or the portable short invocation. `.Version`,
 `.MinCLI`, `.License` and other configuration fields are available to templates.
 Includes cannot escape this directory or recurse. Keep common rules outside host
@@ -48,6 +49,12 @@ Generated outputs:
 - Repository-root `.agents/plugins/`, `.github/plugin/` and `.cursor-plugin/`
   marketplaces pointing at `./plugins/agent-plugin/pactify`. Git marketplace hosts
   read the repository root even with a sparse checkout.
+- `plugins/antigravity/`: the Antigravity plugin for the agy CLI and app, installed from
+  its folder URL. It omits `delegate-agy` (Antigravity orchestrates agy itself) and fails
+  generation if a skill mentions agy delegation. Its `plugin.json` uses the Antigravity
+  schema with marketplace fields (`displayName`, `logo`, `suggestedPrompts`); the logo is
+  copied from the Claude plugin icon. Its waits run as background commands that resume
+  the agent. It has no agents or hooks.
 - `plugins/agents-skills/<name>/`: identical portable skills and scripts ready to copy
   into `.agents/skills/`. Helpers are invoked with `sh scripts/pactify-check`
   relative to the skill directory, without relying on a plugin-specific PATH.
@@ -66,6 +73,7 @@ the release. GoReleaser uses its default `dist/` scratch directory; committed
 plugin distributions live under `plugins/`. No repository publishing is automated.
 
 Validation: `go test ./internal/plugingen/...`, `bats tests/`, generator `-check`,
-`claude plugin validate plugins/pactify`, and `claude plugin validate .`. See the entry guides for full Go checks.
+`claude plugin validate plugins/pactify`, `claude plugin validate .`, and
+`agy plugin validate --strict plugins/antigravity`. See the entry guides for full Go checks.
 Portable format references: [Agent Plugins 1.0](https://agent-plugins.org/spec/1.0.0.md)
 and [Agent Skills](https://agentskills.io/specification).

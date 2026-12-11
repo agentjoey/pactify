@@ -4,7 +4,9 @@ or hand off to a harness; otherwise do the work directly. Task size alone never 
 If `PACTIFY_JOB` is set, you are already running inside a pactify job: do the task directly and
 never run `pactify sub run`; the CLI refuses it.
 Preserve the user's requested harness and access mode; harness permission restrictions still apply.
-Configured aliases can be used with `/delegate @alias <task>`.
+{{if eq .Host "antigravity"}}Never delegate to the agy harness from Antigravity, directly or through an alias or default route;
+use Antigravity's own subagents instead. If a route resolves to agy, tell the user and stop.
+{{end}}Configured aliases can be used with `/delegate @alias <task>`.
 Inspect `pactify sub router --json` for available aliases and preserve any route
 explicitly chosen by the user.
 
@@ -43,7 +45,7 @@ explicitly chosen by the user.
 {{if eq .Host "claude"}}2. Start the launch command above from the **main thread** (not a subagent — its background command
    notifies only that subagent). Supply the complete brief on stdin, with a quoted heredoc delimiter
    absent from the brief.{{else}}2. Start the launch command above from the host. Write the complete brief to a new file
-   outside the repository, such as in the system temporary directory, and pass its path with
+   outside the repository, such as in {{if eq .Host "antigravity"}}your conversation's scratch directory{{else}}the system temporary directory{{end}}, and pass its path with
    `--brief-file`. Run each `pactify sub` command as one simple command, without heredocs,
    pipes, redirection or variable expansion, so host command rules can match it.{{end}} Preserve requested models with `--model <name>` and effort with
    `--effort <level>`, quoting shell arguments; never silently switch models.
@@ -55,7 +57,7 @@ explicitly chosen by the user.
    workspace job without a worktree, review and start a fresh workspace run instead.
    It exits 3 immediately with `{"jobId": ...}`: pending, not failure. Parse the job id from stdout.
    For any other error, report it and available models if supplied; do not blindly retry.
-{{if eq .Host "claude"}}{{include "fragments/wait-claude.md.tmpl"}}{{else}}{{include "fragments/wait-portable.md.tmpl"}}{{end}}
+{{if eq .Host "claude"}}{{include "fragments/wait-claude.md.tmpl"}}{{else if eq .Host "antigravity"}}{{include "fragments/wait-antigravity.md.tmpl"}}{{else}}{{include "fragments/wait-portable.md.tmpl"}}{{end}}
 
 3. {{if eq .Host "claude"}}When the background command completes{{else}}When the job finishes{{end}}, review before using or applying its changes:
    - Read the summary and first-line warnings (`Actual model does not match the requested model`, `Tool-call limit exceeded`, `Idle timeout`).

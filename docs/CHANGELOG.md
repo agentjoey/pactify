@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- New Antigravity plugin (plugin 0.9.0) in `plugins/antigravity` lets the agy CLI and the
+  Antigravity app delegate to codex, kimi, opencode and experimental dsh with
+  `/delegate-codex` and the other skills, and view jobs with `/jobs`. Install it with
+  `agy plugin install https://github.com/agentjoey/pactify/tree/main/plugins/antigravity`
+  and allow `command(pactify sub)` with `/permissions`; the skills run pactify commands
+  outside the terminal sandbox, which hides the CLI. Waits run as background commands
+  that resume the agent when the job finishes. The plugin has no agy delegation skill and
+  refuses routes that resolve to agy, because Antigravity orchestrates its own subagents.
+  Installing from the repository root URL selects the Claude Code plugin, so use the folder URL.
 - `pactify sub doctor` prints a progress line to stderr before each step that waits on a
   model. If doctor is interrupted, checks that had not finished show CANCELED instead of
   FAIL, harnesses that had not started are not run, and doctor ends with a hint to rerun.

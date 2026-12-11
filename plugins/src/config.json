@@ -1,10 +1,12 @@
 {
-  "version": "0.8.1",
+  "version": "0.9.0",
   "minCLI": "0.15.0",
   "license": "FSL-1.1-MIT",
   "description": "Delegate coding tasks only on explicit user request to codex, kimi, opencode or agy, or explicitly to experimental dsh; review results and view job status.",
   "claudeDescription": "Claude Code only. Delegate coding tasks only on explicit user request to codex, kimi, opencode or agy, or explicitly to experimental dsh; review results and view job status with /jobs.",
+  "antigravityDescription": "Delegate coding tasks only on explicit user request to codex, kimi or opencode, or explicitly to experimental dsh; review results and view job status.",
   "name": "pactify",
+  "displayName": "Pactify",
   "author": "Pactify",
   "authorURL": "https://pactify.dev",
   "homepage": "https://pactify.dev",
@@ -19,5 +21,10 @@
   ],
   "documentationURL": "https://pactify.dev/docs",
   "supportURL": "https://github.com/agentjoey/pactify/issues",
-  "privacyPolicyURL": "https://pactify.dev/privacy"
+  "privacyPolicyURL": "https://pactify.dev/privacy",
+  "suggestedPrompts": [
+    "/delegate-codex Fix the failing tests in this repository",
+    "/delegate-kimi Review this module read-only and report risks",
+    "/jobs"
+  ]
 }

@@ -19,8 +19,16 @@ import (
 )
 
 const Schema = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+const AntigravitySchema = "https://antigravity.google/schemas/v1/plugin.json"
 const portableRoot = "plugins/agent-plugin"
 const plainRoot = "plugins/agents-skills"
+const antigravityRoot = "plugins/antigravity"
+
+// antigravityLogo is the hand-maintained plugin icon reused as the Antigravity logo.
+const antigravityLogo = "plugins/pactify/.claude-plugin/icon.png"
+
+// antigravityExcluded skills are omitted because Antigravity orchestrates agy itself.
+var antigravityExcluded = map[string]bool{"delegate-agy": true}
 
 type config struct {
 	Version           string
@@ -28,15 +36,19 @@ type config struct {
 	License           string
 	Description       string
 	ClaudeDescription string
-	Name              string
-	Author            string
-	AuthorURL         string
-	Homepage          string
-	Repository        string
-	Keywords          []string
-	DocumentationURL  string
-	SupportURL        string
-	PrivacyPolicyURL  string
+	// AntigravityDescription omits agy, which the Antigravity plugin cannot delegate to.
+	AntigravityDescription string
+	Name                   string
+	DisplayName            string
+	SuggestedPrompts       []string
+	Author                 string
+	AuthorURL              string
+	Homepage               string
+	Repository             string
+	Keywords               []string
+	DocumentationURL       string
+	SupportURL             string
+	PrivacyPolicyURL       string
 }
 
 type context struct {
@@ -98,7 +110,8 @@ func Generate(root string) (map[string]File, error) {
 		return nil, err
 	}
 	if cfg.Name == "" || cfg.Version == "" || cfg.MinCLI == "" || cfg.License == "" || cfg.Author == "" || cfg.AuthorURL == "" || cfg.Homepage == "" || cfg.Repository == "" ||
-		len(cfg.Keywords) == 0 || cfg.DocumentationURL == "" || cfg.SupportURL == "" || cfg.PrivacyPolicyURL == "" {
+		len(cfg.Keywords) == 0 || cfg.DocumentationURL == "" || cfg.SupportURL == "" || cfg.PrivacyPolicyURL == "" ||
+		cfg.AntigravityDescription == "" || cfg.DisplayName == "" || len(cfg.SuggestedPrompts) == 0 || len(cfg.SuggestedPrompts) > 3 {
 		return nil, fmt.Errorf("incomplete plugins/src/config.json")
 	}
 	commands, err := os.ReadFile(filepath.Join(source, "install-commands.txt"))
@@ -128,7 +141,7 @@ func Generate(root string) (map[string]File, error) {
 	if len(skills) == 0 {
 		return nil, fmt.Errorf("no skill sources")
 	}
-	for _, host := range []string{"claude", "portable"} {
+	for _, host := range []string{"claude", "portable", "antigravity"} {
 		c.Host = host
 		r := renderer{source, c, map[string]bool{}}
 		checker, err := r.render("pactify-check.sh.tmpl")
@@ -144,12 +157,22 @@ func Generate(root string) (map[string]File, error) {
 			if err != nil {
 				return nil, err
 			}
-			if err := ValidateSkill(name, text, host == "portable"); err != nil {
+			if err := ValidateSkill(name, text, host); err != nil {
 				return nil, err
 			}
-			if host == "claude" {
+			switch host {
+			case "claude":
 				add("plugins/pactify/skills/"+name+"/SKILL.md", text, 0644)
-			} else {
+			case "antigravity":
+				if antigravityExcluded[name] {
+					continue
+				}
+				if strings.Contains(text, "delegate-agy") || strings.Contains(text, "sub run agy") {
+					return nil, fmt.Errorf("antigravity %s: mentions agy delegation", name)
+				}
+				add(antigravityRoot+"/skills/"+name+"/SKILL.md", text, 0644)
+				add(antigravityRoot+"/skills/"+name+"/scripts/pactify-check", checker, 0755)
+			default:
 				for _, base := range []string{portableRoot + "/pactify/skills/", plainRoot + "/"} {
 					add(base+name+"/SKILL.md", text, 0644)
 					add(base+name+"/scripts/pactify-check", checker, 0755)
@@ -198,20 +221,43 @@ func Generate(root string) (map[string]File, error) {
 			return nil, err
 		}
 	}
+	c.Host = "portable"
 	r := renderer{source, c, map[string]bool{}}
 	readme, err := r.render("portable-README.md.tmpl")
 	if err != nil {
 		return nil, err
 	}
 	add(portableRoot+"/README.md", readme, 0644)
+	c.Host = "antigravity"
+	r = renderer{source, c, map[string]bool{}}
+	readme, err = r.render("antigravity-README.md.tmpl")
+	if err != nil {
+		return nil, err
+	}
+	add(antigravityRoot+"/README.md", readme, 0644)
+	logo, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(antigravityLogo)))
+	if err != nil {
+		return nil, err
+	}
+	files[antigravityRoot+"/assets/logo.png"] = File{logo, 0644}
+	antigravity := map[string]any{
+		"$schema": AntigravitySchema, "name": cfg.Name, "displayName": cfg.DisplayName, "version": cfg.Version,
+		"description": cfg.AntigravityDescription, "author": manifest["author"], "homepage": cfg.Homepage,
+		"repository": cfg.Repository, "license": cfg.License, "keywords": cfg.Keywords,
+		"logo": "assets/logo.png", "suggestedPrompts": cfg.SuggestedPrompts,
+	}
+	if err := addJSON(antigravityRoot+"/plugin.json", antigravity); err != nil {
+		return nil, err
+	}
 	return files, nil
 }
 
 var skillName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 var forbidden = []string{"CLAUDE_PLUGIN_ROOT", "run_in_background", "7200000", "Claude", "subagent", "main thread", "main-thread", "/pactify:", "disable-model-invocation"}
 
-// ValidateSkill checks the constrained frontmatter emitted by our templates.
-func ValidateSkill(folder, text string, portable bool) error {
+// ValidateSkill checks the constrained frontmatter emitted by our templates for
+// a host: claude, portable or antigravity.
+func ValidateSkill(folder, text, host string) error {
 	parts := strings.SplitN(text, "---\n", 3)
 	if len(parts) != 3 || parts[0] != "" {
 		return fmt.Errorf("%s: missing frontmatter", folder)
@@ -230,11 +276,15 @@ func ValidateSkill(folder, text string, portable bool) error {
 	if fields["description"] == "" || utf8.RuneCountInString(fields["description"]) > 1024 {
 		return fmt.Errorf("%s: invalid description", folder)
 	}
-	if portable {
+	if host != "claude" {
 		if fields["license"] == "" || fields["compatibility"] == "" || utf8.RuneCountInString(fields["compatibility"]) > 500 {
 			return fmt.Errorf("%s: invalid portable metadata", folder)
 		}
 		for _, s := range forbidden {
+			// Antigravity has subagents of its own; the skills point users to them.
+			if host == "antigravity" && s == "subagent" {
+				continue
+			}
 			if strings.Contains(text, s) {
 				return fmt.Errorf("%s: forbidden portable text %q", folder, s)
 			}
@@ -263,7 +313,7 @@ func Agensi(files map[string]File) ([]byte, error) {
 		data := files[name].Data
 		if rel == "SKILL.md" {
 			data = bytes.Replace(data, []byte("name: delegate\n"), []byte("name: pactify-delegate\n"), 1)
-			if err := ValidateSkill("pactify-delegate", string(data), true); err != nil {
+			if err := ValidateSkill("pactify-delegate", string(data), "portable"); err != nil {
 				return nil, err
 			}
 		}
@@ -291,7 +341,7 @@ func Agensi(files map[string]File) ([]byte, error) {
 // Only the fully generated skill/distribution trees are pruned of obsolete files.
 func Sync(root string, files map[string]File, check bool) ([]string, error) {
 	stale := map[string]bool{}
-	for _, base := range []string{portableRoot, plainRoot, "plugins/pactify/skills"} {
+	for _, base := range []string{portableRoot, plainRoot, antigravityRoot, "plugins/pactify/skills"} {
 		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(base)), func(path string, d fs.DirEntry, err error) error {
 			if os.IsNotExist(err) {
 				return nil

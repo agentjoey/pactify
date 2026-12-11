@@ -1,0 +1,9 @@
+   Then run this as a background command (`run_command` with `WaitMsBeforeAsync: 500` and
+   `NotificationTimeoutSeconds: 1800`); Antigravity resumes you when it finishes:
+
+       pactify sub wait <jobId>
+
+   If you are notified that it is still running, keep waiting; never start a duplicate job.
+   Exit 0 completes successfully; exit 1 reports a failed job; exit 2 reports invalid
+   arguments. Review any terminal result, including failed jobs with changes. If the
+   background command was stopped, check `pactify sub status`, then start the same wait again.

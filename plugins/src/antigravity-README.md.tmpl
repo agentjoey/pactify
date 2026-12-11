@@ -1,0 +1,27 @@
+<!-- Generated from plugins/src; do not edit. -->
+
+# Pactify for Antigravity
+
+Generated at `plugins/antigravity/`, this directory is the Antigravity plugin
+(version {{.Version}}, license {{.License}}) for the agy CLI and the Antigravity app.
+It requires pactify >= {{.MinCLI}}, git, macOS or Linux, and an installed and
+logged-in harness CLI. Each skill includes a local prerequisite checker.
+Never run installers on the user's behalf.
+
+## Install
+
+{{include "fragments/antigravity-install.md.tmpl"}}
+
+## Skills
+
+Use `/delegate` for default codex delegation or an explicit @alias, `/delegate-codex`,
+`/delegate-kimi`, `/delegate-opencode`, or explicitly invoke experimental `/delegate-dsh`.
+Use `/jobs` for read-only status. Delegate only on explicit user request.
+
+This plugin has no agy delegation skill. Antigravity already orchestrates its own
+subagents, so the skills refuse routes and aliases that resolve to the agy harness.
+
+Each skill starts the job with `--wait 0s --json`, then runs `pactify sub wait <jobId>`
+as a background command; Antigravity resumes the conversation when the job finishes.
+Review the complete diff and new files, rerun all acceptance commands, then
+apply/discard or resume for rework. See each skill for the complete shared rules.

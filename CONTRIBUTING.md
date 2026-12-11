@@ -77,6 +77,7 @@ Edit [plugins/src](plugins/src/README.md), then run
 generated skills, manifests or CLI checkers. Bump the plugin version in
 `plugins/src/config.json` when changing the plugin. Commit source and generated
 outputs together; `go run ./internal/plugingen/cmd/plugingen -check` verifies them.
-Portable outputs live in `plugins/agent-plugin/` and `plugins/agents-skills/`;
+Portable outputs live in `plugins/agent-plugin/` and `plugins/agents-skills/`, and the
+Antigravity plugin in `plugins/antigravity/`;
 `dist/` remains GoReleaser's disposable output directory. Agents and hooks under
 `plugins/pactify/` remain hand-maintained.

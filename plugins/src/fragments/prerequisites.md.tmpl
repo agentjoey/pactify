@@ -9,4 +9,8 @@ Never run these commands or any installer yourself:
 ```sh
 {{.InstallCommands}}```
 
-The host must allow `pactify sub` outside its sandbox, since harness CLIs run outside the workspace.
+The host must allow `pactify sub` outside its sandbox, since harness CLIs run outside the workspace.{{if eq .Host "antigravity"}}
+Antigravity's terminal sandbox hides the pactify CLI and harness files, so run the checks above
+and every `pactify` command with `BypassSandbox: true`. Ask the user to add the allow rule
+`command(pactify sub)` with `/permissions` so jobs start without a prompt; never change
+permission settings yourself.{{end}}

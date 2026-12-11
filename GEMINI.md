@@ -14,6 +14,7 @@ Codex write mode enables network access by default.
 - `plugins/pactify/`: generated Claude Code skills, forwarding agents and hooks.
 - `plugins/agent-plugin/`: generated portable plugin and host marketplaces.
 - `plugins/agents-skills/`: generated portable skills for `.agents/skills/`.
+- `plugins/antigravity/`: generated Antigravity plugin for the agy CLI and app.
 - `tests/`: Bats CLI and plugin checks.
 - `docs/`: public product and contributor documentation.
 

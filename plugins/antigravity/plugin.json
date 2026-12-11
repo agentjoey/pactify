@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "author": {
+    "name": "Pactify",
+    "url": "https://pactify.dev"
+  },
+  "description": "Delegate coding tasks only on explicit user request to codex, kimi or opencode, or explicitly to experimental dsh; review results and view job status.",
+  "displayName": "Pactify",
+  "homepage": "https://pactify.dev",
+  "keywords": [
+    "delegation",
+    "harness",
+    "codex",
+    "kimi",
+    "opencode",
+    "dsh"
+  ],
+  "license": "FSL-1.1-MIT",
+  "logo": "assets/logo.png",
+  "name": "pactify",
+  "repository": "https://github.com/agentjoey/pactify",
+  "suggestedPrompts": [
+    "/delegate-codex Fix the failing tests in this repository",
+    "/delegate-kimi Review this module read-only and report risks",
+    "/jobs"
+  ],
+  "version": "0.9.0"
+}

@@ -4,7 +4,7 @@
 
 Generated at `plugins/agent-plugin/`, this directory is a marketplace repository
 root. Plain skill copies live at `plugins/agents-skills/`. Its `pactify/` child is an
-Agent Plugins 1.0 plugin (version 0.8.1, license FSL-1.1-MIT).
+Agent Plugins 1.0 plugin (version 0.9.0, license FSL-1.1-MIT).
 It requires pactify >= 0.15.0, git, macOS or Linux, and an installed and
 logged-in harness CLI. It has no lifecycle hooks or forwarding agents.
 Each skill includes a local prerequisite checker. Never run installers on the user's behalf.
@@ -49,6 +49,29 @@ prefix_rule(pattern=["pactify", "sub"], decision="allow")
 
 Codex matches rules against simple commands only, so the portable skills pass the brief
 with `--brief-file` instead of a heredoc.
+
+### Antigravity
+
+Install the [Antigravity plugin](https://github.com/agentjoey/pactify/tree/main/plugins/antigravity)
+from its folder URL:
+
+```sh
+agy plugin install https://github.com/agentjoey/pactify/tree/main/plugins/antigravity
+```
+
+The agy CLI and the Antigravity app share installed plugins. Use the folder URL above:
+installing from the repository root selects the Claude Code plugin instead.
+
+pactify runs harness CLIs outside the workspace and the terminal sandbox hides the CLI,
+so the skills run pactify commands outside the sandbox. Run `/permissions` and add the
+allow rule `command(pactify sub)` so jobs start without a prompt.
+In the agy CLI the rule is stored in `~/.gemini/antigravity-cli/settings.json`:
+
+```json
+{ "permissions": { "allow": ["command(pactify sub)"] } }
+```
+
+The Antigravity plugin has no agy delegation skill; use Antigravity's own subagents for that.
 
 
 Use delegate for default codex delegation or an explicit @alias, delegate-codex,

@@ -39,6 +39,9 @@ func TestOutputRoots(t *testing.T) {
 		"plugins/agent-plugin/pactify/plugin.json",
 		"plugins/agent-plugin/README.md",
 		"plugins/agents-skills/delegate/SKILL.md",
+		"plugins/antigravity/plugin.json",
+		"plugins/antigravity/README.md",
+		"plugins/antigravity/assets/logo.png",
 	} {
 		if _, ok := files[path]; !ok {
 			t.Errorf("missing output at new root: %s", path)
@@ -52,6 +55,7 @@ func TestOutputRoots(t *testing.T) {
 	for path := range files {
 		if !strings.HasPrefix(path, "plugins/agent-plugin/") &&
 			!strings.HasPrefix(path, "plugins/agents-skills/") &&
+			!strings.HasPrefix(path, "plugins/antigravity/") &&
 			!strings.HasPrefix(path, "plugins/pactify/") && !rootMarketplaces[path] {
 			t.Errorf("output outside plugin roots: %s", path)
 		}
@@ -93,6 +97,7 @@ func TestExpansion(t *testing.T) {
 	for _, tc := range []struct{ host, want string }{
 		{"claude", "beforeC`/delegate` or `/pactify:delegate`after"},
 		{"portable", "beforeP`/delegate`after"},
+		{"antigravity", "beforeP`/delegate`after"},
 	} {
 		r := renderer{root, context{Host: tc.host}, map[string]bool{}}
 		got, err := r.render("skill")
@@ -116,7 +121,7 @@ func TestExpansion(t *testing.T) {
 
 func TestSkillValidation(t *testing.T) {
 	valid := "---\nname: delegate\ndescription: Useful skill\nlicense: FSL-1.1-MIT\ncompatibility: Requires pactify\n---\nBody\n"
-	if err := ValidateSkill("delegate", valid, true); err != nil {
+	if err := ValidateSkill("delegate", valid, "portable"); err != nil {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{
@@ -127,20 +132,27 @@ func TestSkillValidation(t *testing.T) {
 		strings.Replace(valid, "license: FSL-1.1-MIT\n", "", 1),
 		"name: delegate\n",
 	} {
-		if err := ValidateSkill("delegate", bad, true); err == nil {
+		if err := ValidateSkill("delegate", bad, "portable"); err == nil {
 			t.Errorf("accepted invalid skill: %.80q", bad)
 		}
 	}
 	for _, name := range []string{"-delegate", "delegate-", "delegate--foo", "Delegate", "delegate_foo", strings.Repeat("a", 65)} {
 		text := strings.Replace(valid, "name: delegate", "name: "+name, 1)
-		if err := ValidateSkill(name, text, true); err == nil {
+		if err := ValidateSkill(name, text, "portable"); err == nil {
 			t.Errorf("accepted invalid name %q", name)
 		}
 	}
 	for _, term := range forbidden {
-		if err := ValidateSkill("delegate", valid+term, true); err == nil {
+		if err := ValidateSkill("delegate", valid+term, "portable"); err == nil {
 			t.Errorf("accepted %s", term)
 		}
+		err := ValidateSkill("delegate", valid+term, "antigravity")
+		if (err == nil) != (term == "subagent") {
+			t.Errorf("antigravity %s: %v", term, err)
+		}
+	}
+	if err := ValidateSkill("delegate", "---\nname: delegate\ndescription: x\n---\n", "antigravity"); err == nil {
+		t.Error("accepted antigravity skill without portable metadata")
 	}
 }
 
@@ -183,9 +195,11 @@ func TestDistributions(t *testing.T) {
 		host := "claude"
 		if strings.HasPrefix(path, portableRoot+"/") || strings.HasPrefix(path, plainRoot+"/") {
 			host = "portable"
+		} else if strings.HasPrefix(path, antigravityRoot+"/") {
+			host = "antigravity"
 		}
 		counts[host]++
-		if err := ValidateSkill(folder, string(f.Data), host == "portable"); err != nil {
+		if err := ValidateSkill(folder, string(f.Data), host); err != nil {
 			t.Error(err)
 		}
 		if strings.HasPrefix(folder, "delegate") {
@@ -209,7 +223,7 @@ func TestDistributions(t *testing.T) {
 			}
 		}
 	}
-	if counts["claude"] != 7 || counts["portable"] != 14 {
+	if counts["claude"] != 7 || counts["portable"] != 14 || counts["antigravity"] != 6 {
 		t.Fatalf("wrong skills: %v", counts)
 	}
 	portable := shared["portable"]
@@ -336,7 +350,7 @@ func TestZipDeterminismAndLayout(t *testing.T) {
 			t.Errorf("binary entry %s", f.Name)
 		}
 		if f.Name == "pactify-delegate/SKILL.md" {
-			if err := ValidateSkill("pactify-delegate", string(data), true); err != nil {
+			if err := ValidateSkill("pactify-delegate", string(data), "portable"); err != nil {
 				t.Fatal(err)
 			}
 			for _, term := range []string{"command -v pactify", "pactify version", "Never run these commands or any installer yourself", "curl -fsSL", "go install", "sub apply", "sub discard", "--timeout 540s"} {
@@ -388,5 +402,68 @@ func TestSyncCheckWriteAndObsoleteFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("obsolete file retained")
+	}
+}
+
+func TestAntigravityPlugin(t *testing.T) {
+	files := generated(t)
+	for path, f := range files {
+		if !strings.HasPrefix(path, antigravityRoot+"/") {
+			continue
+		}
+		rel := strings.TrimPrefix(path, antigravityRoot+"/")
+		for _, dir := range []string{"skills/delegate-agy/", "agents/", "hooks", "bin/", ".claude-plugin/"} {
+			if strings.HasPrefix(rel, dir) {
+				t.Errorf("unexpected antigravity file %s", path)
+			}
+		}
+		if strings.HasSuffix(path, ".md") {
+			for _, term := range []string{"delegate-agy", "sub run agy", "CLAUDE_PLUGIN_ROOT", "run_in_background", "Claude Code"} {
+				if strings.Contains(string(f.Data), term) && !(term == "Claude Code" && rel == "README.md") {
+					t.Errorf("%s contains %q", path, term)
+				}
+			}
+		}
+		if strings.HasSuffix(path, "/scripts/pactify-check") && f.Mode != 0755 {
+			t.Errorf("checker not executable: %s", path)
+		}
+	}
+	shared := sharedBlock(t, string(files[antigravityRoot+"/skills/delegate-codex/SKILL.md"].Data))
+	for _, term := range []string{"Never delegate to the agy harness", "pactify sub wait <jobId>", "WaitMsBeforeAsync", "NotificationTimeoutSeconds", "never start a duplicate job", "--brief-file", "scratch directory", "sub apply", "sub discard"} {
+		if !strings.Contains(shared, term) {
+			t.Errorf("antigravity shared guide missing %q", term)
+		}
+	}
+	for _, name := range []string{"jobs", "delegate", "delegate-codex"} {
+		text := string(files[antigravityRoot+"/skills/"+name+"/SKILL.md"].Data)
+		for _, term := range []string{"command(pactify sub)", "BypassSandbox: true"} {
+			if !strings.Contains(text, term) {
+				t.Errorf("antigravity %s prerequisites missing %q", name, term)
+			}
+		}
+	}
+	var m map[string]any
+	if err := json.Unmarshal(files[antigravityRoot+"/plugin.json"].Data, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m["$schema"] != AntigravitySchema || m["logo"] != "assets/logo.png" || m["displayName"] == "" || m["author"] == nil {
+		t.Errorf("incomplete antigravity manifest: %v", m)
+	}
+	if prompts, _ := m["suggestedPrompts"].([]any); len(prompts) == 0 || len(prompts) > 3 {
+		t.Errorf("suggestedPrompts: %v", m["suggestedPrompts"])
+	}
+	if strings.Contains(m["description"].(string), "agy") {
+		t.Errorf("antigravity description mentions agy: %v", m["description"])
+	}
+	if logo := files[antigravityRoot+"/assets/logo.png"].Data; !bytes.HasPrefix(logo, []byte("\x89PNG")) {
+		t.Error("logo is not a PNG")
+	}
+	for _, path := range []string{antigravityRoot + "/README.md", portableRoot + "/README.md"} {
+		text := string(files[path].Data)
+		for _, term := range []string{"agy plugin install https://github.com/agentjoey/pactify/tree/main/plugins/antigravity", "command(pactify sub)"} {
+			if !strings.Contains(text, term) {
+				t.Errorf("%s missing %q", path, term)
+			}
+		}
 	}
 }
